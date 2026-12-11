@@ -1,0 +1,4 @@
+model,path,reason
+nano,last.pt,not validation-selected; keep original archive
+small,last.pt,not validation-selected; keep original archive
+medium,last.pt,not validation-selected; keep original archive

@@ -1,0 +1,282 @@
+Historical assembly notes (local machine paths removed). The final report and dataset README supersede preliminary class names and counts.
+
+Cleaned dataset V.3.0 Docs:
+
+New ID	Class
+0	plastic bottle
+1	bowl
+2	cup
+3	fork
+4	glass
+5	knife
+6	plate
+7	scissors
+8	spoon
+
+
+*** New proposed ID-Class Mapping
+*** The book class was removed due to the substantial visual variability associated with different book states (e.g., open or closed) and viewing angles, which can produce significantly different visual characteristics and increase intra-class variation.
+----------------------------------------------------------
+Candidates:
+-----------
+
+1- https://www.kaggle.com/datasets/raunakgola/kitchenware-object-detection-dataset-yolo-format
+
+
+License: CC0: Public Domain
+
+Classes:
+
+Classes
+ID	Class
+0	plate
+1	spoon
+2	fork
+3	knife
+4	cup
+5	glass
+
+Class Distribution:
+
+
+Class	Instances	%
+cup	2,047		22.5%
+plate	1,801		19.8%
+spoon	1,658		18.2%
+knife	1,407		15.5%
+glass	1,252		13.8%
+fork	928		10.2%
+
+Total object instances: 9,093
+
+8,984 images, 8,984 label files (1:1 match, 0 orphaned labels)
+
+(Mild class imbalance (~2.2x between largest and smallest class). Fork is
+the smallest class and the one most visually similar to spoon and knife.)
+
+*** The structure must change and a data.yaml is to be added.
+
+*** Dataset was reorganized to follow the architecture imposed by YOLO. Modifies version
+
+*** Zip file
+
+-------------------------------------------------------------------------------------------------------------
+
+2- https://universe.roboflow.com/sp2-w9mrj/forks-wktwj
+
+(This dataset was mainly used to address the imbalance of Dataset No.1. Only a part of all annotations will be used (Around 350 Images (as on average the dataset contains 1.3 annotations per image)) so as to avoid another potential imbalance.)
+
+*** Used a Python script to randomly select 351 images and their associated .txt file.
+
+License: CC0: Public Domain
+
+Class:
+
+ID	Class
+NaN	fork	(The original class name was 'Forks', remapped to 'fork' in order for it to be aligned with the previous dataset. ID remapping will be done when unifying.)
+
+Class Distribution:
+Class	Instances (Original)	%
+fork	1,383			100%
+
+Total object instances: 1,383
+
+1,000 images, 1,000 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+3- https://universe.roboflow.com/yolo-fsydt/scissors-vjcxk-lwtkf?
+
+License: CC BY 4.0
+
+Class:
+
+ID	Class	
+NaN	scissors
+
+Class Distribution:
+
+Class		Instances	%
+scissors 	1,128		100%
+
+986 images, 986 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+4- https://universe.roboflow.com/ensao/bowl-detection
+
+License: CC BY 4.0
+
+*** A total of 100 images will be randomly take so that the relative balance of the dataset is preserved.
+
+Class:
+ID	Class
+NaN	Bowl
+
+Class Distribution:
+
+Class		Instances	%
+Bowl		3,274		100%
+
+936 images, 936 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+5- https://universe.roboflow.com/maheen-oodfu/plastic-bottles-b4t4u-bax8n
+
+License: CC BY 4.0
+
+Class:
+ID	Class
+NaN	plastic bottle
+
+Class Distribution:
+
+Class			Instances	%
+Plastic Bottle		237		100%
+
+
+200 images, 200 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+6- https://universe.roboflow.com/yolo-ocqoo/plastic-bottles-kcalu
+
+License: CC BY 4.0
+
+Class:
+ID	Class
+NaN	plastic-bottle
+
+*** Remapped plastic-bottle to plastic bottle.
+
+Class			Instances	%
+plastic bottle		290		100%
+
+100 images, 100 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+7- https://universe.roboflow.com/pet-plastic-bottle/plastic-bottle-aghlh-n7s2v
+
+License: CC BY 4.0
+
+Class:
+ID	Class
+NaN	plastic-bottle
+
+*** Remapped plastic-bottle to plastic bottle.
+
+Class distribution:
+
+Class			Instances	%
+plastic bottle		192		100%
+
+148 images, 148 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+8- https://universe.roboflow.com/indiana-university-purdue-university-indianapolis/plastic-bottle-detection-cqehz
+
+License: CC BY 4.0
+
+Class:
+ID	Class
+NaN	plastic-water-bottles
+
+*** Deleted class plastic spray-bottle.
+
+*** Remapped plastic-water-bottles to plastic bottle.
+
+Class distribution:
+
+Class			Instances	%
+plastic bottle		403		100%
+
+(After remapping)
+
+253 images, 253 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+
+-------------------------------------------------------------------------------------------------------------
+
+9- https://universe.roboflow.com/data-analytics-crl28/common-kitchen-utensils
+
+License: CC BY 4.0
+
+Class:
+ID	Class
+NaN	bowl
+
+*** Deleted all other classes. Resized photos to 640 * 640.
+
+Class distribution:
+
+Class		Instances	%
+bowl		939		100%
+
+(After remapping)
+
+826 images, 826 label files (1:1 match, 0 orphaned labels)
+
+*** Zip file
+
+*** FIXED: There were 3 data.yaml files with the exact same content (potentially corrupted). Replaced with a new data.yaml was done.
+-------------------------------------------------------------------------------------------------------------
+
+10 - https://universe.roboflow.com/z-billy-camel/bowl
+
+License: CC BY 4.0 
+
++
+
+11 - https://universe.roboflow.com/daisuke-i34sd/bowl-b8ltp
+
+License: MIT
+
+
+*** A total of 66 Images were manually picked, including a total of 130 instances of the object bowl.
+
+*** The unified dataset was then downloaded.
+
+*** Zip file
+
+-------------------------------------------------------------------------------------------------------------
++ Completely unseen external dataset to evaluate generalization of the model better and without bias (extracted from Open Images + Roboflow dataset):
+
+*** Mug is Cup. Tea cup is cup. Cup can also be of plastic / glass (has handle)
+*** Glass class if of glass, without handle
+
+
+License : CC BY 4.0
+
+Source (Roboflow): https://universe.roboflow.com/roboflow-universe-projects/beverage-containers-3atxb
+

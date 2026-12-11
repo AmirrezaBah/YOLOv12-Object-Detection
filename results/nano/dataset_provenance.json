@@ -1,0 +1,29 @@
+{
+    "experiment": "YOLOv12 Nano - cleaned V3",
+    "timestamp_utc": "2026-11-23T04:07:52.362740+00:00",
+    "repository": "https://github.com/sunsmarterjie/yolov12.git",
+    "repository_commit": "b1035f8f97cd1a7440454a54f8bc19f989448159",
+    "dataset": "/kaggle/input/datasets/amirrezabahmani/unified-dataset-v3-0-after-hashing",
+    "dataset_yaml": "/kaggle/working/data.yaml",
+    "dataset_splits": {
+        "train": 9610,
+        "valid": 1168,
+        "test": 1168
+    },
+    "total_images": 11946,
+    "classes": [
+        "bottle",
+        "bowl",
+        "cup",
+        "fork",
+        "glass",
+        "knife",
+        "plate",
+        "scissors",
+        "spoon"
+    ],
+    "pretrained_weights": "/kaggle/working/yolov12n.pt",
+    "pretrained_weights_sha256": "419ff3dca37d69bacc93a50fa0c186a1c6f9fe62fae0f108b0872829689e9ca6",
+    "run_name": "nano_v3_cleaned_final_retrain",
+    "purpose": "Fine-tune original COCO-pretrained YOLOv12 Nano on cleaned V3 dataset."
+}

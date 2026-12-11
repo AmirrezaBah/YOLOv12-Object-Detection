@@ -1,0 +1,19 @@
+{
+    "data": "/kaggle/working/data.yaml",
+    "epochs": 50,
+    "imgsz": 640,
+    "batch": 8,
+    "device": 0,
+    "workers": 2,
+    "patience": 15,
+    "optimizer": "auto",
+    "seed": 0,
+    "deterministic": true,
+    "project": "/kaggle/working/runs/cleaned",
+    "name": "nano_v3_cleaned_final_retrain",
+    "exist_ok": false,
+    "plots": true,
+    "save": true,
+    "save_period": 5,
+    "val": true
+}

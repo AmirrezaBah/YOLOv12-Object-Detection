@@ -1,0 +1,7 @@
+{
+  "sources": [
+    {"prefix": "kitchenware", "images": "downloads/kitchenware/images", "labels": "downloads/kitchenware/labels", "mapping": {"0": 6, "1": 8, "2": 3, "3": 5, "4": 2, "5": 4}},
+    {"prefix": "forks", "images": "downloads/forks/images", "labels": "downloads/forks/labels", "count": 351, "mapping": {"0": 3}},
+    {"prefix": "bowls", "images": "downloads/bowls/images", "labels": "downloads/bowls/labels", "count": 100, "mapping": {"0": 1}}
+  ]
+}

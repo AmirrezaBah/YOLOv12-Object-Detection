@@ -1,0 +1,5 @@
+# Small-model plate prediction inspection
+
+The report describes a separate post-training diagnostic of YOLOv12 Small on the external images using `model.predict` at confidence 0.001: 33 plate boxes in 27 images, maximum confidence 0.357894, median 0.002410, two scores ≥0.25, none ≥0.50. These are historical recorded observations from the earlier project discussion, not a new calculation from the validator JSON. The separate diagnostic script/output was not supplied.
+
+The supplied Small external `predictions.json` is from `model.val`. Its one-based category ID 7 (plate) contains 134 boxes across 96 distinct image IDs, maximum 0.73872, median 0.00220, one score ≥0.25 and one ≥0.50. This was calculated directly from the supplied JSON during repository preparation. The prediction and validation pipelines differ in their settings and should not be conflated. The original report has been preserved unchanged; the diagnostic observation is not used to compute the reported AP or P/R. The original standalone prediction diagnostic cannot be independently rerun without its precise settings and dataset access.

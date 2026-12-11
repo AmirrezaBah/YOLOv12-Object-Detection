@@ -1,0 +1,33 @@
+{
+    "status": "completed",
+    "start_timestamp_utc": "2026-11-22T12:18:41.807508+00:00",
+    "end_timestamp_utc": "2026-11-22T21:46:12.261361+00:00",
+    "duration_seconds": 34050.45,
+    "gpu": "Tesla T4",
+    "gpu_peak_allocated_memory_gb": 5.638,
+    "run_name": "medium_v3_cleaned_final",
+    "dataset": "/kaggle/input/datasets/amirrezabahmani/unified-dataset-v3-0-after-hashing",
+    "weights": "/kaggle/working/yolov12m.pt",
+    "weights_sha256": "4c6d179786eddf6134ee469ae2f4ce04cbe4e9d1a47d6b669d9cd6b9c6c513d8",
+    "training_arguments": {
+        "data": "/kaggle/working/data.yaml",
+        "epochs": 50,
+        "imgsz": 640,
+        "batch": 8,
+        "device": 0,
+        "workers": 2,
+        "patience": 15,
+        "optimizer": "auto",
+        "seed": 0,
+        "deterministic": true,
+        "project": "/kaggle/working/runs/cleaned",
+        "name": "medium_v3_cleaned_final",
+        "exist_ok": false,
+        "plots": true,
+        "save": true,
+        "save_period": 5,
+        "val": true
+    },
+    "backup_errors": [],
+    "error": null
+}

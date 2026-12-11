@@ -1,5 +1,5 @@
 # CPU-only dataset preparation, characterization, and tests.
-# Historical GPU training environment is described in the full research package.
+# Historical GPU training environment is described in docs/reproduction.md.
 numpy
 scipy
 Pillow

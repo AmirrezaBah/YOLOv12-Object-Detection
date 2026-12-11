@@ -1,0 +1,1785 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath}
+
+\usepackage{array}
+\usepackage{tabularx}
+
+\usepackage{booktabs}
+
+\usepackage{graphicx}
+
+\usepackage{float}
+
+\usepackage{placeins}
+
+\usepackage{xurl}
+
+\usepackage[round,authoryear]{natbib}
+
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{2em}
+
+\title{An Exploratory Evaluation of YOLOv12 for Household-Object Detection and External Generalization}
+
+\author{Amirreza Bahmani\\
+\small Universit\'{e} de Picardie Jules-Verne (UPJV), Amiens, France}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This study evaluates three scales of YOLOv12---Nano, Small, and Medium---for detecting nine categories of household objects in the context of a broader visual-perception project for the Pepper humanoid robot. The models were trained on the same reconstructed dataset (V3.0; 11,946 images) and evaluated on a held-out internal test split and a separately assembled external test collection. Internal \(\mathrm{mAP}@0.5:0.95\) increased from 87.72\% for Nano to 88.20\% for Medium, whereas external scores were 30.03\%, 29.46\%, and 29.42\% for Nano, Small, and Medium, respectively. Medium required substantially more training time and computational resources without improving external mean average precision. All nine categories showed lower external average precision, with the largest mean reduction across model scales for plates (approximately 89 percentage points) and the smallest for scissors (approximately 28 percentage points). These findings suggest that, for the dataset and training protocol studied, increasing model scale alone is not sufficient to improve transfer to independently sourced imagery. A focused literature review discusses domain shift, transparent-object perception, and food containers and serving objects, identifying relevant data, learning, and sensing approaches. The study establishes a comparative baseline for future household-object perception experiments.
+
+\end{abstract}
+
+\noindent\textbf{Keywords:} household-object detection; YOLOv12; external generalization; transparent-object perception; household food containers; serving objects
+
+\section{Introduction}
+
+\label{sec:introduction}
+
+Object detection is an important component of visual perception in robotics, enabling machines to identify and localize objects in their surroundings. In domestic environments, everyday objects appear under varying shapes, sizes, materials, orientations, lighting conditions, and background clutter, while occlusions can further complicate reliable localization.
+
+Deep learning-based object detectors are widely used to address these perception requirements. Within the You Only Look Once (YOLO) family, different model scales trade off representation capacity against computational cost, which matters when operating under constrained hardware resources. YOLOv12 introduced an attention-centric architecture aimed at real-time object detection \citep{tian2025yolov12}, motivating an empirical look at how its scaled variants perform on household-object data and an external generalization stress test.
+
+This project forms part of a broader effort to investigate visual perception for the Pepper humanoid robot. Reliable localization of everyday household objects could support subsequent capabilities such as pointing, navigation, manipulation, or grasping. The present study focuses on the perception component: two-dimensional RGB object detection using axis-aligned bounding boxes. Deployment of the trained models on Pepper, integration with the robot's camera system, and end-to-end evaluation of the robotic perception pipeline are outside the scope of the present study and constitute potential subsequent stages of the broader research project.
+
+The nine target categories comprise bottles, bowls, cups, forks, glasses, knives, plates, scissors, and spoons. For the purposes of this study, food and beverage containers and serving objects include bottles, bowls, cups, glasses, and plates. This grouping reflects their household function, including open serving surfaces such as plates. Some bottles and glasses also exhibit transparent or reflective surfaces, which can complicate visual perception. The remaining categories provide a range of contrasting shapes and functions.
+
+Three COCO-pretrained YOLOv12 variants are compared under a common fine-tuning protocol. In addition to performance on an internal test split, an external test collection provides a measure of transfer to independently sourced images. The study has three linked objectives: to assess the trade-off between model scale and detection performance, to examine differences in external generalization between object categories, and to investigate relevant perception challenges and proposed solutions in the literature. The third objective complements the empirical comparison by identifying directions for further research rather than attributing observed performance differences to untested causes.
+
+\subsection{Hypotheses and Questions}
+
+\label{subsec:hypotheses_rqs}
+
+This study examines two hypotheses:
+
+\begin{enumerate}
+    \item \textbf{Hypothesis 1 (effect of model scale):} Increasing YOLOv12 from Nano to Small and Medium is expected to improve detection performance on both the internal test split and the external stress test, while requiring greater computational resources.
+
+    \item \textbf{Hypothesis 2 (category-dependent generalization):} The magnitude of the internal-to-external change in class-wise \(\mathrm{mAP}@0.5:0.95\) is expected to differ across the nine categories rather than follow a similar pattern for all of them.
+\end{enumerate}
+
+The study addresses three questions:
+
+\begin{enumerate}
+    \item \textbf{Model scale and computational trade-offs:} How does scaling YOLOv12 across Nano, Small, and Medium affect detection performance on the internal test dataset and under the external generalization stress test, and how do any changes compare with the computational costs?
+
+    \item \textbf{Category-level generalization:} How does detection performance vary across the nine household-object categories when moving from internal evaluation to an external, heterogeneous test dataset, and how large are the category-specific differences?
+
+    \item \textbf{Detection challenges and proposed approaches:} What challenges in detecting transparent or reflective objects and household food containers and serving vessels are highlighted in the literature, what approaches have been proposed to address them, and how do they relate to the objects studied here?
+\end{enumerate}
+
+Question 1 is addressed by comparing the three YOLOv12 variants across internal and external metrics alongside training and inference benchmarks. Question 2 is addressed through a category-level comparison of internal and external results, supported by a descriptive characterization of the two test collections. Question 3 is addressed through a review of relevant literature. Because the external collection was assembled as an observational stress test rather than a controlled factorial benchmark, the empirical findings identify associations and patterns rather than isolated causal effects.
+
+The contribution of this study is a comparative evaluation of YOLOv12 Nano, Small, and Medium on the nine-class V3.0 dataset and an independent external stress test, an analysis of category-level generalization patterns, and a synthesis of literature on transparent-object perception and household food containers and serving vessels.
+
+\section{Materials and Methods}
+
+\label{sec:methods}
+
+\subsection{Dataset Development and Construction}
+
+\label{subsec:dataset_construction}
+
+\subsubsection{Rationale for Dataset Reconstruction}
+
+An initial dataset assembled by merging pre-existing object-detection collections showed a class imbalance ratio of roughly 5.21:1 between the most and least represented classes, raising the risk of bias toward overrepresented categories. In addition, the original train/validation/test split had been created on Roboflow without a documented partitioning strategy, making class preservation across splits uncertain.
+
+Some source examples also appeared less representative of typical household objects (such as certain bottle instances), and licensing details for parts of the initial material were unclear. Together with the undocumented split, these issues motivated reconstructing the dataset from source collections with clearer attention to class balance, controlled partitioning, reproducibility, and leakage reduction.
+
+Dataset construction involved competing objectives: improving class balance, retaining visual diversity, and reducing redundant images across partitions. Class representation was prioritized because the original ratio of maximum to minimum class frequency was 5.21:1. Let \(n_c\) be the number of annotated instances of class \(c\). The imbalance ratio is
+\[
+ I=\frac{\max_c n_c}{\min_c n_c}.
+\]
+For V3.0, \(I=2047/1083\approx 1.89\). Supplementary sources and selective sampling improved the representation of scarce classes, while cross-partition near-duplicate screening reduced potential leakage. Aggressive removal of visually similar examples within a split was avoided to preserve coverage and class representation.
+
+The competing design objectives can also be expressed conceptually as
+\[
+ J=\alpha B+\beta D+\gamma R,
+\]
+where \(B\) represents class balance, \(D\) visual diversity and coverage, and \(R\) reduction of redundant overlap. The coefficients represent the relative importance of these objectives. This is a conceptual description of the curation strategy, not an implemented numerical optimization: the procedure used selective sampling, stratification, and perceptual-hash screening rather than numerical evaluation of \(J\).
+
+\subsubsection{Source Datasets and Class Selection}
+
+The reconstructed V3.0 dataset combined eleven pre-existing collections from Kaggle and Roboflow Universe. No images were newly captured or annotated specifically for V3.0. The principal Kaggle collection supplied six categories (plate, spoon, fork, knife, cup, and glass), while supplementary collections were selected to add or strengthen categories that were less represented. The selection strategy was therefore not to include every image from every candidate source: several collections were sampled to limit their contribution and avoid creating a new imbalance.
+
+The final nine-class mapping is shown in Table~\ref{tab:class_mapping}. A preliminary book category was not retained because open and closed states and changes in viewing angle produced substantial intra-class visual variation. Several plastic-bottle source labels were harmonised under the final \texttt{Bottle} category; the internal bottle examples therefore primarily represent plastic bottles. The main Kaggle collection contained 8,984 images and 9,093 instances; its original distribution was mildly imbalanced (approximately 2.2:1 between the most represented class, cup, and the least represented class, fork). A separate fork collection was therefore sampled to strengthen the fork class without adding its full 1,000-image source collection.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Final class mapping used in dataset V3.0.}
+    \label{tab:class_mapping}
+    \begin{tabular}{c l}
+        \toprule
+        \textbf{Class ID} & \textbf{Class name} \\
+        \midrule
+        0 & Bottle \\
+        1 & Bowl \\
+        2 & Cup \\
+        3 & Fork \\
+        4 & Glass \\
+        5 & Knife \\
+        6 & Plate \\
+        7 & Scissors \\
+        8 & Spoon \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table~\ref{tab:source_datasets} records the eleven source collections, their stated licences, and the selection or processing applied. The source project names are linked to the corresponding public dataset pages. The licences are those recorded during dataset assembly.
+
+\begin{table}[H]
+    \centering
+    \caption{Source collections used to construct V3.0.}
+    \label{tab:source_datasets}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{c >{\raggedright\arraybackslash}p{4.3cm} >{\centering\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}X}
+        \toprule
+        \textbf{No.} & \textbf{Source collection} & \textbf{Stated licence} & \textbf{Selection and processing} \\
+        \midrule
+        1 & \href{https://www.kaggle.com/datasets/raunakgola/kitchenware-object-detection-dataset-yolo-format}{Kitchenware Object Detection (Kaggle)} & CC0 & Full collection: 8,984 images and 9,093 instances across plate, spoon, fork, knife, cup, and glass. \\
+        2 & \href{https://universe.roboflow.com/sp2-w9mrj/forks-wktwj}{Forks (Roboflow)} & CC0 & 351 images randomly selected from a 1,000-image, fork-only collection to supplement the underrepresented fork class; the source label ``Forks'' was normalised to \texttt{Fork}. \\
+        3 & \href{https://universe.roboflow.com/yolo-fsydt/scissors-vjcxk-lwtkf}{Scissors (Roboflow)} & CC BY 4.0 & Full collection: 986 images and 1,128 scissors instances. \\
+        4 & \href{https://universe.roboflow.com/ensao/bowl-detection}{Bowl Detection (Roboflow)} & CC BY 4.0 & 100 images randomly selected from a 936-image, bowl-only collection to limit the number of additional bowl examples. \\
+        5 & \href{https://universe.roboflow.com/maheen-oodfu/plastic-bottles-b4t4u-bax8n}{Plastic Bottles (Roboflow)} & CC BY 4.0 & Full collection: 200 images and 237 bottle instances. \\
+        6 & \href{https://universe.roboflow.com/yolo-ocqoo/plastic-bottles-kcalu}{Plastic Bottles (Roboflow)} & CC BY 4.0 & Full collection: 100 images and 290 instances; ``plastic-bottle'' was mapped to \texttt{Bottle}. \\
+        7 & \href{https://universe.roboflow.com/pet-plastic-bottle/plastic-bottle-aghlh-n7s2v}{Plastic Bottle (Roboflow)} & CC BY 4.0 & Full collection: 148 images and 192 instances; ``plastic-bottle'' was mapped to \texttt{Bottle}. \\
+        8 & \href{https://universe.roboflow.com/indiana-university-purdue-university-indianapolis/plastic-bottle-detection-cqehz}{Plastic Bottle Detection (Roboflow)} & CC BY 4.0 & 253 images and 403 target instances after removing the spray-bottle class and mapping ``plastic-water-bottles'' to \texttt{Bottle}. \\
+        9 & \href{https://universe.roboflow.com/data-analytics-crl28/common-kitchen-utensils}{Common Kitchen Utensils (Roboflow)} & CC BY 4.0 & 826 images and 939 bowl instances retained; all other classes were removed, and images were resized to \(640 \times 640\). \\
+        10 & \href{https://universe.roboflow.com/z-billy-camel/bowl}{Bowl (Roboflow)} & CC BY 4.0 & Used jointly with source 11: 66 images were manually selected across the two collections, containing 130 bowl instances in total. \\
+        11 & \href{https://universe.roboflow.com/daisuke-i34sd/bowl-b8ltp}{Bowl (Roboflow)} & MIT & Included in the joint manual selection described for source 10. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The original class names and IDs differed between collections. The Kaggle collection was already supplied in YOLO detection format; the Roboflow collections were reorganised with their associated annotation files into a common YOLO directory structure and a shared \texttt{data.yaml} configuration. Source-specific class names and IDs were mapped to the target IDs in Table~\ref{tab:class_mapping}. In addition to the bottle and fork remappings shown in the table, non-target categories were removed where necessary: the spray-bottle category was excluded from source 8, and only the bowl category was retained from source 9. Where source archives contained repeated \texttt{data.yaml} files with identical contents, they were replaced with a consistent configuration for the corresponding collection. The resulting labels use the YOLO object-detection representation \((c,x_{\mathrm{centre}},y_{\mathrm{centre}},w,h)\), with normalized box coordinates and the common class IDs. All experiments use axis-aligned boxes.
+
+\subsubsection{Dataset Partitioning}
+
+After harmonisation, images were partitioned locally using Python scripts with multi-label stratification, targeting an approximately 80:10:10 train/validation/test division. Stratification was used to maintain category representation across splits while accounting for images that contain multiple categories. The final image counts after curation and screening are 9,610, 1,168, and 1,168, respectively (80.4\%, 9.8\%, and 9.8\%).
+
+\subsubsection{Near-Duplicate Detection and Data Leakage Reduction}
+
+Perceptual hashing was applied to identify visually similar images. Lower Hamming distances between hashes indicate greater similarity. For the internal collection, cross-split pairs with distance strictly below 6 were targeted for removal. Screening was directed at overlap between training, validation, and test partitions rather than indiscriminate removal within each partition. This approach preserves examples while addressing evaluation leakage. The external collection was also screened against the entire V3.0 collection, generally removing pairs at distance \(\leq 8\), with selected distance-8 pairs retained following visual inspection.
+
+\subsubsection{Final Dataset Composition}
+
+\label{subsec:dataset_statistics}
+
+The resulting V3.0 dataset contained 11,946 images and 13,174 annotated instances across the nine categories, reducing the class imbalance ratio from roughly 5.21:1 to about 1.89:1. Table~\ref{tab:dataset_composition} reports image, instance, and negative-image counts per split, and Table~\ref{tab:class_distribution} reports instance counts by class.
+
+\begin{table}[htbp]
+
+    \centering
+
+    \caption{Composition of the final V3.0 dataset.}
+
+    \label{tab:dataset_composition}
+
+    \begin{tabular}{l r r r}
+
+        \toprule
+
+        \textbf{Subset} & \textbf{Images} & \textbf{Instances} & \textbf{Negative images} \\
+
+        \midrule
+
+        Training & 9,610 & 10,643 & 43 \\
+
+        Validation & 1,168 & 1,252 & 6 \\
+
+        Internal test & 1,168 & 1,279 & 6 \\
+
+        \midrule
+
+        \textbf{Total} & \textbf{11,946} & \textbf{13,174} & \textbf{55} \\
+
+        \bottomrule
+
+    \end{tabular}
+
+\end{table}
+
+\begin{table}[htbp]
+
+    \centering
+
+    \caption{Class-wise distribution of annotated instances in V3.0.}
+
+    \label{tab:class_distribution}
+
+    \begin{tabular}{l r r r r}
+
+        \toprule
+
+        \textbf{Class} & \textbf{Training} & \textbf{Validation} & \textbf{Internal test} & \textbf{Total} \\
+
+        \midrule
+
+        Bottle & 914 & 70 & 99 & 1,083 \\
+
+        Bowl & 1,160 & 145 & 129 & 1,434 \\
+
+        Cup & 1,647 & 200 & 200 & 2,047 \\
+
+        Fork & 1,118 & 131 & 134 & 1,383 \\
+
+        Glass & 996 & 123 & 129 & 1,248 \\
+
+        Knife & 1,126 & 137 & 138 & 1,401 \\
+
+        Plate & 1,443 & 178 & 178 & 1,799 \\
+
+        Scissors & 914 & 105 & 105 & 1,124 \\
+
+        Spoon & 1,325 & 163 & 167 & 1,655 \\
+
+        \midrule
+
+        \textbf{Total} & \textbf{10,643} & \textbf{1,252} & \textbf{1,279} & \textbf{13,174} \\
+
+        \bottomrule
+
+    \end{tabular}
+
+\end{table}
+
+Of the 11,946 V3.0 images, 11,833 contain annotations from only a single class, 58 contain multiple classes, and 55 have no target annotations. The majority of the images contain a single annotated category, making V3.0 primarily a single-category detection collection.
+
+\subsubsection{Independent External Test Dataset}
+
+\label{subsec:external_dataset}
+
+To evaluate transfer beyond V3.0, a separate test collection was assembled from Open Images \citep{kuznetsova2020} and the Roboflow Universe \href{https://universe.roboflow.com/roboflow-universe-projects/beverage-containers-3atxb}{Beverage Containers} collection (recorded as CC BY 4.0). The collection uses the same nine target categories and a cap of five annotated instances per image. During assembly, source labels were mapped to the common taxonomy, with handled drinking vessels such as mugs and tea cups intended for the \texttt{Cup} class and ordinary handleless drinking glasses for \texttt{Glass}; wine glasses were excluded. The mapping was informed in part by inspection of internal examples. The external collection was reserved for evaluation of the trained checkpoints, not for fine-tuning or checkpoint selection.
+
+After cross-dataset perceptual-hash screening, the external collection contained 642 images and 970 instances (Table~\ref{tab:external_class_distribution}).
+
+\begin{table}[htbp]
+
+    \centering
+
+    \caption{Class-wise composition of the independent external test dataset. Image counts by class may overlap; the total is the number of distinct images.}
+
+    \label{tab:external_class_distribution}
+
+    \begin{tabular}{l r r}
+
+        \toprule
+
+        \textbf{Class} & \textbf{Images} & \textbf{Instances} \\
+
+        \midrule
+
+        Bottle & 70 & 122 \\
+
+        Bowl & 68 & 113 \\
+
+        Cup & 56 & 97 \\
+
+        Fork & 74 & 103 \\
+
+        Glass & 54 & 57 \\
+
+        Knife & 99 & 120 \\
+
+        Plate & 64 & 120 \\
+
+        Scissors & 106 & 120 \\
+
+        Spoon & 88 & 118 \\
+
+        \midrule
+
+        \textbf{Total} & \textbf{642} & \textbf{970} \\
+
+        \bottomrule
+
+    \end{tabular}
+
+\end{table}
+
+The external collection contains 451 images with one annotated instance, 110 with two, 42 with three, 22 with four, and 17 with five. It includes varied object configurations, such as vessels containing food or liquids, multifunctional knives, and sporks. These examples broaden the range of appearances encountered during evaluation.
+
+\paragraph{Comparative characterization of the test datasets.}
+\label{par:test_characterization}
+
+The internal test split contains 1,168 images and 1,279 annotated instances, while the external collection contains 642 images and 970 instances. The collections differ in scene composition, relative object scale and visual appearance, providing complementary conditions for evaluating detection performance.
+
+Multiple annotated instances occur in 191 external images (29.8\%), compared with 40 internal test images (3.4\%). The corresponding mean instance counts are 1.51 and 1.10 per image. The external collection thus introduces a greater proportion of scenes containing several annotated objects.
+
+Relative object scale was examined using the fraction of the image area occupied by each bounding box. For a YOLO annotation with normalized box width \(w\) and height \(h\), this fraction is \(a = wh\). The median area fraction was smaller externally for eight of the nine categories. In particular, it decreased from 0.558 to 0.083 for \texttt{Plate} and from 0.215 to 0.069 for \texttt{Bowl}, whereas it increased from 0.160 to 0.340 for \texttt{Knife}. These differences show that the external collection also tests the detectors on objects occupying different proportions of the image.
+
+Exploratory image-level descriptors indicated lower mean brightness externally (0.466 versus 0.514 internally), together with higher mean contrast (0.219 versus 0.179) and saturation (0.161 versus 0.111). Edge-density and sharpness proxies were also higher externally; however, their comparison is sensitive to image resolution, since external images were stored at \(640 \times 640\) pixels and internal images had varying original dimensions. These descriptive measurements complement the scene and object-scale analysis by illustrating differences in image appearance.
+
+A targeted visual inspection of the external annotations identified a small number of annotation inconsistencies. The reported evaluation uses the original labels mapped to the common nine-class taxonomy.
+
+\subsection{Model Architecture and Experimental Setup}
+
+\label{subsec:model_architecture}
+
+\subsubsection{Model Architecture}
+
+Three COCO-pretrained variants of YOLOv12 \citep{tian2025yolov12}---Nano (\texttt{YOLOv12n}), Small (\texttt{YOLOv12s}), and Medium (\texttt{YOLOv12m})---were selected to investigate the trade-off between model capacity and computational requirements. Oriented bounding boxes (OBB) were considered because orientation-aware localization is relevant to rotated and elongated objects such as forks, knives, and scissors. However, pretrained YOLOv12 OBB weights were unavailable for the selected setup, so the experiments use standard axis-aligned detection.
+
+\subsubsection{Implementation and Computational Environment}
+
+All experiments used the authors' YOLOv12 repository at commit \texttt{b1035f8f\allowbreak{}97cd1a74\allowbreak{}40454a54\allowbreak{}f8bc19f9\allowbreak{}89448159}. The notebooks apply the same FlashAttention compatibility patch: when the optional FlashAttention implementation is unavailable, the area-attention module uses the repository's existing alternative computation path. This preserves a common implementation across the three variants; the benchmarks therefore characterize this implementation and hardware combination rather than a FlashAttention-optimized deployment. Pretrained weights were obtained from the repository's v1.0 release and SHA-256 hashes were recorded for reproducibility.
+
+Training was conducted on Kaggle using a single NVIDIA Tesla T4 GPU (14.56~GiB addressable VRAM) per run, with Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0 and the repository's Ultralytics 8.3.63 code. Although two T4 devices were exposed, \texttt{device=0} was used for every experiment. The dataset was identical across runs; split sizes were checked in each notebook. Experiment artefacts, checkpoints, metrics, and provenance records were backed up to Google Drive through \texttt{rclone}. The notebooks recorded telemetry and saved training and evaluation outputs separately.
+
+\subsubsection{Training Configuration}
+
+All three models were trained for up to 50 epochs at \(640 \times 640\) resolution with batch size 8, \texttt{device=0}, 2 workers, early stopping patience 15, \texttt{optimizer=auto}, \texttt{seed=0}, deterministic mode enabled, validation enabled, checkpoints saved every 5 epochs (and \texttt{best.pt} selected for evaluation), and the default \texttt{close\_mosaic=10} setting (Table~\ref{tab:training_configuration}). In all three runs the automatic optimizer selected AdamW with initial learning rate \(7.69\times10^{-4}\), momentum parameter 0.9 and weight decay 0.0005 for the corresponding weight group. All three completed 50 epochs.
+
+\begin{table}[htbp]
+
+\centering
+
+\caption{Principal training configuration used for the three YOLOv12 variants.}
+
+\label{tab:training_configuration}
+
+\begin{tabular}{ll}
+
+\toprule
+
+\textbf{Parameter} & \textbf{Value} \\
+
+\midrule
+
+Maximum number of epochs & 50 \\
+
+Input image size & \(640 \times 640\) pixels \\
+
+Batch size & 8 \\
+
+Optimizer & AdamW (selected by \texttt{auto}) \\
+Initial learning rate & \(7.69\times 10^{-4}\) \\
+Mixed-precision training & Enabled (AMP) \\
+
+Random seed & 0 \\
+
+Deterministic execution & Enabled \\
+
+Early stopping patience & 15 epochs \\
+
+Number of workers & 2 \\
+
+Mosaic augmentation & Disabled for final 10 epochs \\
+
+Validation during training & Enabled \\
+
+Checkpoint saving & Enabled (every 5 epochs + \texttt{best.pt}) \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+\subsubsection{Experimental Design and Evaluation Metrics}
+
+Each variant was trained on the V3.0 training split and monitored on the validation split. The validation-selected \texttt{best.pt} checkpoint was then evaluated using \texttt{model.val()} on the internal test split (1,168 images, 1,279 instances) and on the external test collection (642 images, 970 instances). The validation calls use \texttt{split="test"}, \texttt{imgsz=640}, \texttt{batch=8}, \texttt{device=0}, and two workers, with plots and JSON prediction exports enabled. These are separate from the model-only inference benchmark described below.
+
+\paragraph{Detection metrics and matching.}
+For predicted box \(B_p\) and ground-truth box \(B_g\), intersection over union (IoU) is defined by
+\[
+ \operatorname{IoU}(B_p,B_g)=\frac{|B_p\cap B_g|}{|B_p\cup B_g|}.
+\]
+At a specified matching threshold, a prediction is a true positive (TP) when it is matched to a ground-truth object of the same class with sufficient IoU. Unmatched predictions are false positives (FP), and unmatched ground-truth instances are false negatives (FN); a ground-truth instance cannot be counted repeatedly. Precision and recall are
+\[
+ P=\frac{TP}{TP+FP},\qquad R=\frac{TP}{TP+FN}.
+\]
+Average precision \(AP_{c,t}\) summarizes the precision--recall curve for class \(c\) at matching IoU threshold \(t\), using detections ranked by confidence. Mean average precision at a given IoU is the mean across the nine target classes:
+\[
+ \mathrm{mAP}@t=\frac{1}{9}\sum_{c=0}^{8}AP_{c,t}.
+\]
+The stricter aggregate measure averages over ten matching IoU thresholds:
+\[
+ \mathrm{mAP}@0.5{:}0.95
+ =\frac{1}{10}\sum_{k=0}^{9}\mathrm{mAP}@(0.50+0.05k).
+\]
+The detection validator uses this ten-threshold grid. Results use the repository's native detection metrics, not a separate COCO API evaluation. The primary metric for comparison is \(\mathrm{mAP}@0.5:0.95\); \(\mathrm{mAP}@0.5\) and \(\mathrm{mAP}@0.75\) provide additional views of detection and localization performance.
+
+\paragraph{Confidence, NMS, and operating points.}
+The test-evaluation calls do not explicitly override confidence or non-maximum suppression (NMS) settings. The documented validation defaults for the Ultralytics detection framework are a minimum prediction confidence of 0.001 and an NMS IoU threshold of 0.70, with at most 300 detections per image (\citealp{yoloval}; \citealp{yolocfg}); the training logs also show \texttt{iou=0.7} and \texttt{max\_det=300}. NMS removes redundant overlapping predictions; its IoU threshold is distinct from the prediction-to-ground-truth IoU thresholds used for AP. The low validation confidence cutoff retains candidates for construction of precision--recall curves.
+
+The native Ultralytics summary precision and recall follow the confidence operating point maximizing the smoothed mean class-wise F1 curve at matching IoU 0.50 \citep{yolometrics}. Here \(F_1=2PR/(P+R)\). The evaluations report these native metrics directly (\texttt{box.mp}, \texttt{box.mr}, \texttt{box.p}, and \texttt{box.r}). They are class-averaged summaries at an operating point that may differ between models and datasets; they are not results at a common fixed confidence of 0.25 or 0.50. A deployment threshold was not selected in this study. Consequently, comparisons of ranking-based detection performance emphasize mAP, while precision and recall describe the validator's operating point. The normalized confusion matrices provide complementary diagnostics and need not reproduce the summary precision and recall because they use their own matching and confidence rules.
+
+\paragraph{Computational measurements.}
+Training duration is wall-clock time around the training call, including validation, checkpointing and the configured backup callbacks; it is not a measure of isolated GPU training time. Peak allocated training memory is obtained from PyTorch's CUDA memory counters. The separate inference benchmark runs the unfused checkpoint model in evaluation mode using a random \(1\times3\times640\times640\) FP16 tensor, 50 warm-up iterations, and 300 timed forward passes with CUDA events and synchronization. It excludes image acquisition, preprocessing, NMS and other postprocessing. Throughput is calculated as \(1000/\overline{t}_{\mathrm{ms}}\). Model complexity is reported using parameter count, checkpoint size, and THOP's estimated multiply--accumulate operation count (GMACs) at \(640\times640\) \citep{thop}. The benchmark stored the latter under the key \texttt{gflops\_at\_640}, but the raw \texttt{profile()} return value was divided by \(10^9\), not multiplied by two. These profiler-dependent estimates are therefore reported as GMACs rather than exact GFLOPs. Memory and checkpoint sizes use binary units (GiB and MiB), consistent with the notebooks.
+
+
+\FloatBarrier
+
+\section{Results}
+
+\label{sec:results}
+
+All three variants completed 50 training epochs. The following subsections present the internal and external detection results and computational characteristics of each model, followed by a direct comparison addressing Questions 1 and 2. The normalized confusion matrices and training curves accompany their respective experiments.
+
+
+
+\subsection{YOLOv12 Nano}
+
+\label{subsec:nano_results}
+
+
+
+\subsubsection{Internal Test Performance}
+
+
+
+On the V3.0 internal test split, YOLOv12 Nano achieved 95.32\% precision, 92.99\% recall, 95.53\% \(\mathrm{mAP}@0.5\), 91.91\% \(\mathrm{mAP}@0.75\), and 87.72\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:nano_internal_overall}). Class-wise results (Table~\ref{tab:nano_internal_classwise}) were highest for \texttt{Plate} (98.71\% \(\mathrm{AP}@0.5:0.95\)), \texttt{Spoon} (96.60\%), and \texttt{Cup} (96.29\%), and lowest for \texttt{Bowl} (61.74\%).
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Nano on the internal test dataset.}
+
+\label{tab:nano_internal_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 95.32 \\
+
+Recall & 92.99 \\
+
+mAP@0.5 & 95.53 \\
+
+mAP@0.75 & 91.91 \\
+
+mAP@0.5:0.95 & 87.72 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Nano on the internal test dataset.}
+
+\label{tab:nano_internal_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 99  & 95.81 & 91.92 & 96.04 & 82.55 \\
+
+Bowl     & 129 & 76.84 & 79.71 & 78.88 & 61.74 \\
+
+Cup      & 200 & 98.46 & 96.07 & 99.16 & 96.29 \\
+
+Fork     & 134 & 98.15 & 90.30 & 95.85 & 86.97 \\
+
+Glass    & 129 & 94.66 & 90.70 & 94.00 & 91.34 \\
+
+Knife    & 138 & 98.91 & 99.28 & 99.40 & 91.00 \\
+
+Plate    & 178 & 98.88 & 99.03 & 99.49 & 98.71 \\
+
+Scissors & 105 & 98.02 & 94.13 & 98.81 & 84.31 \\
+
+Spoon    & 167 & 98.17 & 95.81 & 98.15 & 96.60 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/nano_internal_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/nano_internal_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Nano internal-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Nano on the internal test dataset.}
+
+\label{fig:nano_internal_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{External Test Performance}
+
+
+
+On the external dataset, YOLOv12 Nano recorded 58.27\% precision, 41.35\% recall, 41.15\% \(\mathrm{mAP}@0.5\), 32.92\% \(\mathrm{mAP}@0.75\), and 30.03\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:nano_external_overall}). Class-wise (Table~\ref{tab:nano_external_classwise}), \texttt{Glass} (61.00\% \(\mathrm{AP}@0.5:0.95\)) and \texttt{Scissors} (54.26\%) led, while \texttt{Plate} (10.25\%) and \texttt{Bottle} (14.15\%) were lowest.
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Nano on the external test dataset.}
+
+\label{tab:nano_external_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 58.27 \\
+
+Recall & 41.35 \\
+
+mAP@0.5 & 41.15 \\
+
+mAP@0.75 & 32.92 \\
+
+mAP@0.5:0.95 & 30.03 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Nano on the external test dataset.}
+
+\label{tab:nano_external_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 122 & 31.73 & 31.15 & 21.51 & 14.15 \\
+
+Bowl     & 113 & 22.73 & 68.14 & 32.66 & 22.75 \\
+
+Cup      & 97  & 76.46 & 21.65 & 27.52 & 22.87 \\
+
+Fork     & 103 & 42.47 & 63.11 & 50.33 & 25.97 \\
+
+Glass    & 57  & 70.32 & 52.63 & 66.44 & 61.00 \\
+
+Knife    & 120 & 85.20 & 28.79 & 46.90 & 32.38 \\
+
+Plate    & 120 & 42.20 & 5.49  & 14.91 & 10.25 \\
+
+Scissors & 120 & 57.78 & 83.24 & 77.30 & 54.26 \\
+
+Spoon    & 118 & 95.50 & 17.98 & 32.78 & 26.60 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/nano_external_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/nano_external_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Nano external-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Nano on the external test dataset.}
+
+\label{fig:nano_external_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{Training and Computational Performance}
+
+
+
+Run \texttt{nano\_v3\_cleaned\_final\_retrain} completed all 50 epochs on an NVIDIA Tesla T4 GPU (2026-11-23, 04:10:06 to 07:45:58 UTC; 12,952.37~s or 215.87~min) with 1.628~GiB peak allocated training memory (Figure~\ref{fig:nano_training_curves}). Under batch-1 FP16 inference benchmarking (300 measured iterations after 50 warm-up steps), mean latency was 24.16~ms (median 23.88~ms, SD 1.44~ms, min 22.59~ms, max 38.59~ms, 95th percentile 25.66~ms), corresponding to 41.39~FPS (Table~\ref{tab:nano_computational_performance}).
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/nano_training_results.png}{
+
+    \includegraphics[width=\linewidth]{figures/nano_training_results.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Nano training and validation curves (results.png).}}
+
+}
+
+\caption{Training and validation metrics of YOLOv12 Nano over 50 epochs.}
+
+\label{fig:nano_training_curves}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Training and computational characteristics of YOLOv12 Nano.}
+
+\label{tab:nano_computational_performance}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Measurement} & \textbf{Result} \\
+
+\midrule
+
+Training epochs completed & 50 \\
+
+Training duration (telemetry) & 215.87 min (12,952.37 s) \\
+
+Training peak allocated GPU memory & 1.628 GiB \\
+
+GPU & NVIDIA Tesla T4 \\
+
+Number of parameters & 2,570,571 (2.57M) \\
+
+THOP estimate (GMACs at 640\(\times\)640) & 3.24 \\
+
+Checkpoint size & 5.24 MiB \\
+
+Mean inference latency & 24.16 ms \\
+
+Median inference latency & 23.88 ms \\
+
+95th-percentile inference latency & 25.66 ms \\
+
+Inference throughput & 41.39 FPS \\
+
+Inference peak allocated GPU memory & 180.10 MiB \\
+
+Inference peak reserved GPU memory & 958 MiB \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\FloatBarrier
+
+
+
+\subsection{YOLOv12 Small}
+
+\label{subsec:small_results}
+
+
+
+\subsubsection{Internal Test Performance}
+
+
+
+On the internal test split, YOLOv12 Small achieved 95.84\% precision, 93.43\% recall, 96.26\% \(\mathrm{mAP}@0.5\), 92.07\% \(\mathrm{mAP}@0.75\), and 88.09\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:small_internal_overall}). Class-wise (Table~\ref{tab:small_internal_classwise}), \texttt{Plate} (99.15\% \(\mathrm{AP}@0.5:0.95\)), \texttt{Spoon} (96.92\%), and \texttt{Cup} (96.28\%) were highest, while \texttt{Bowl} (65.08\%) was lowest.
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Small on the internal test dataset.}
+
+\label{tab:small_internal_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 95.84 \\
+
+Recall & 93.43 \\
+
+mAP@0.5 & 96.26 \\
+
+mAP@0.75 & 92.07 \\
+
+mAP@0.5:0.95 & 88.09 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Small on the internal test dataset.}
+
+\label{tab:small_internal_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 99  & 98.91 & 91.69 & 96.66 & 80.92 \\
+
+Bowl     & 129 & 76.01 & 83.72 & 83.31 & 65.08 \\
+
+Cup      & 200 & 97.47 & 96.46 & 98.82 & 96.28 \\
+
+Fork     & 134 & 97.98 & 92.54 & 98.07 & 88.95 \\
+
+Glass    & 129 & 95.57 & 89.92 & 93.10 & 90.90 \\
+
+Knife    & 138 & 99.81 & 99.28 & 99.50 & 92.14 \\
+
+Plate    & 178 & 99.37 & 98.88 & 99.48 & 99.15 \\
+
+Scissors & 105 & 97.65 & 91.43 & 98.66 & 82.51 \\
+
+Spoon    & 167 & 99.79 & 97.01 & 98.72 & 96.92 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/small_internal_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/small_internal_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Small internal-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Small on the internal test dataset.}
+
+\label{fig:small_internal_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{External Test Performance}
+
+
+
+On the external test dataset, YOLOv12 Small achieved 56.79\% precision, 36.01\% recall, 40.08\% \(\mathrm{mAP}@0.5\), 31.96\% \(\mathrm{mAP}@0.75\), and 29.46\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:small_external_overall}). Class-wise (Table~\ref{tab:small_external_classwise}), \texttt{Scissors} (53.36\% \(\mathrm{AP}@0.5:0.95\)) and \texttt{Glass} (53.26\%) were highest, whereas \texttt{Plate} (10.69\%) and \texttt{Bottle} (17.86\%) were lowest. For \texttt{Plate}, precision and recall were 0.00\% at the validator-selected F1 operating point while mAP remained non-zero (12.94\% at \(\mathrm{AP}@0.5\) and 10.69\% at \(\mathrm{AP}@0.5:0.95\)) because AP summarizes confidence-ranked detections across the precision--recall curve.
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Small on the external test dataset.}
+
+\label{tab:small_external_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 56.79 \\
+
+Recall & 36.01 \\
+
+mAP@0.5 & 40.08 \\
+
+mAP@0.75 & 31.96 \\
+
+mAP@0.5:0.95 & 29.46 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Small on the external test dataset.}
+
+\label{tab:small_external_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 122 & 50.14 & 30.33 & 27.68 & 17.86 \\
+
+Bowl     & 113 & 17.81 & 67.26 & 37.50 & 28.16 \\
+
+Cup      & 97  & 94.90 & 9.28  & 24.17 & 18.86 \\
+
+Fork     & 103 & 39.80 & 63.11 & 47.12 & 24.95 \\
+
+Glass    & 57  & 77.17 & 41.52 & 58.67 & 53.26 \\
+
+Knife    & 120 & 86.15 & 21.67 & 44.56 & 32.09 \\
+
+Plate    & 120 & 0.00  & 0.00  & 12.94 & 10.69 \\
+
+Scissors & 120 & 51.86 & 79.17 & 75.43 & 53.36 \\
+
+Spoon    & 118 & 93.28 & 11.77 & 32.64 & 25.89 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/small_external_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/small_external_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Small external-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Small on the external test dataset.}
+
+\label{fig:small_external_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\paragraph{External prediction inspection.}
+
+
+
+Diagnostic inspection of YOLOv12 Small's \texttt{Plate} predictions across the 642 external images found 33 predicted boxes in 27 images, with a maximum confidence of about 0.358 and a median confidence of about 0.0024 (only two boxes at or above 0.25, and none reaching 0.50). This provides a limited diagnostic observation for the \texttt{Plate} category: the model assigned low confidence to most of its predictions on the external images. The observation may help contextualize the weak plate results, but it does not establish why the model struggled or explain the performance differences across other categories.
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{Training and Computational Performance}
+
+
+
+Run \texttt{small\_v3\_cleaned\_final\_retrain} completed all 50 epochs on the Tesla T4 GPU (2026-11-23, 15:25:05 to 21:27:12 UTC; 21,726.66~s or 362.11~min) with 3.037~GiB peak allocated training memory (Figure~\ref{fig:small_training_curves}). Final-epoch validation reached 96.12\% precision, 95.62\% recall, 98.10\% \(\mathrm{mAP}@0.5\), and 91.45\% \(\mathrm{mAP}@0.5:0.95\) (peaking at 91.477\% at epoch 49). Under batch-1 FP16 inference benchmarking, mean latency was 23.79~ms (median 23.46~ms, SD 1.46~ms, min 22.74~ms, max 41.80~ms, 95th percentile 25.37~ms), corresponding to 42.04~FPS (Table~\ref{tab:small_computational_performance}).
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/small_training_results.png}{
+
+    \includegraphics[width=\linewidth]{figures/small_training_results.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Small training and validation curves (results.png).}}
+
+}
+
+\caption{Training and validation metrics of YOLOv12 Small over 50 epochs.}
+
+\label{fig:small_training_curves}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Training and computational characteristics of YOLOv12 Small.}
+
+\label{tab:small_computational_performance}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Measurement} & \textbf{Result} \\
+
+\midrule
+
+Training epochs completed & 50 \\
+
+Training duration (telemetry) & 362.11 min (21,726.66 s) \\
+
+Training peak allocated GPU memory & 3.037 GiB \\
+
+GPU & NVIDIA Tesla T4 \\
+
+Number of parameters & 9,258,155 (9.26M) \\
+
+THOP estimate (GMACs at 640\(\times\)640) & 10.77 \\
+
+Checkpoint size & 18.04 MiB \\
+
+Mean inference latency & 23.79 ms \\
+
+Median inference latency & 23.46 ms \\
+
+95th-percentile inference latency & 25.37 ms \\
+
+Inference throughput & 42.04 FPS \\
+
+Inference peak allocated GPU memory & 439.20 MiB \\
+
+Inference peak reserved GPU memory & 1,838 MiB \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\FloatBarrier
+
+
+
+\subsection{YOLOv12 Medium}
+
+\label{subsec:medium_results}
+
+
+
+\subsubsection{Internal Test Performance}
+
+
+
+On the internal test split, YOLOv12 Medium achieved 95.98\% precision, 93.52\% recall, 96.45\% \(\mathrm{mAP}@0.5\), 91.83\% \(\mathrm{mAP}@0.75\), and 88.20\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:medium_internal_overall}). Class-wise (Table~\ref{tab:medium_internal_classwise}), \texttt{Plate} (99.02\% \(\mathrm{AP}@0.5:0.95\)), \texttt{Spoon} (96.96\%), and \texttt{Cup} (96.69\%) were highest, while \texttt{Bowl} (66.72\%) remained lowest.
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Medium on the internal test dataset.}
+
+\label{tab:medium_internal_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 95.98 \\
+
+Recall & 93.52 \\
+
+mAP@0.5 & 96.45 \\
+
+mAP@0.75 & 91.83 \\
+
+mAP@0.5:0.95 & 88.20 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Medium on the internal test dataset.}
+
+\label{tab:medium_internal_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 99  & 95.37 & 94.95 & 96.63 & 80.31 \\
+
+Bowl     & 129 & 85.57 & 78.18 & 85.85 & 66.72 \\
+
+Cup      & 200 & 98.95 & 96.50 & 98.91 & 96.69 \\
+
+Fork     & 134 & 96.67 & 92.54 & 97.46 & 87.62 \\
+
+Glass    & 129 & 95.91 & 90.91 & 93.80 & 92.12 \\
+
+Knife    & 138 & 99.50 & 99.28 & 99.50 & 91.95 \\
+
+Plate    & 178 & 98.37 & 98.88 & 99.48 & 99.02 \\
+
+Scissors & 105 & 94.24 & 93.48 & 97.85 & 82.38 \\
+
+Spoon    & 167 & 99.21 & 97.01 & 98.52 & 96.96 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/medium_internal_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/medium_internal_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Medium internal-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Medium on the internal test dataset.}
+
+\label{fig:medium_internal_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{External Test Performance}
+
+
+
+On the external dataset, YOLOv12 Medium recorded 63.58\% precision, 34.34\% recall, 40.52\% \(\mathrm{mAP}@0.5\), 32.13\% \(\mathrm{mAP}@0.75\), and 29.42\% \(\mathrm{mAP}@0.5:0.95\) (Table~\ref{tab:medium_external_overall}). Class-wise (Table~\ref{tab:medium_external_classwise}), \texttt{Scissors} (56.55\% \(\mathrm{AP}@0.5:0.95\)) and \texttt{Glass} (43.62\%) were highest, whereas \texttt{Plate} (8.36\%, with 2.16\% recall) and \texttt{Bottle} (19.86\%) were lowest. Low recall also appeared for \texttt{Cup} (11.30\%) and \texttt{Spoon} (11.00\%) despite high precision, contrasting with higher recall for \texttt{Scissors} (79.20\%) and \texttt{Fork} (68.00\%).
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Overall performance of YOLOv12 Medium on the external test dataset.}
+
+\label{tab:medium_external_overall}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Metric} & \textbf{Result (\%)} \\
+
+\midrule
+
+Precision & 63.58 \\
+
+Recall & 34.34 \\
+
+mAP@0.5 & 40.52 \\
+
+mAP@0.75 & 32.13 \\
+
+mAP@0.5:0.95 & 29.42 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Class-wise performance of YOLOv12 Medium on the external test dataset.}
+
+\label{tab:medium_external_classwise}
+
+\begin{tabular}{l r r r r r}
+
+\toprule
+
+\textbf{Class} & \textbf{Instances} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{AP@0.5 (\%)} & \textbf{AP@0.5:0.95 (\%)} \\
+
+\midrule
+
+Bottle   & 122 & 49.6 & 28.7 & 30.5 & 19.86 \\
+
+Bowl     & 113 & 23.1 & 63.7 & 31.0 & 21.91 \\
+
+Cup      & 97  & 83.5 & 11.3 & 26.0 & 21.59 \\
+
+Fork     & 103 & 47.9 & 68.0 & 55.4 & 28.79 \\
+
+Glass    & 57  & 84.3 & 24.6 & 46.6 & 43.62 \\
+
+Knife    & 120 & 96.1 & 20.4 & 51.0 & 37.55 \\
+
+Plate    & 120 & 39.0 & 2.16 & 11.5 & 8.36 \\
+
+Scissors & 120 & 55.9 & 79.2 & 79.0 & 56.55 \\
+
+Spoon    & 118 & 92.8 & 11.0 & 33.7 & 26.59 \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/medium_external_confusion_matrix_normalized.png}{
+
+    \includegraphics[width=0.85\linewidth]{figures/medium_external_confusion_matrix_normalized.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Medium external-test normalized confusion matrix.}}
+
+}
+
+\caption{Normalized confusion matrix of YOLOv12 Medium on the external test dataset.}
+
+\label{fig:medium_external_cm}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\subsubsection{Training and Computational Performance}
+
+
+
+Run \texttt{medium\_v3\_cleaned\_final} completed all 50 epochs on the Tesla T4 GPU (2026-11-22, 12:18:41 to 21:46:12 UTC; 34,050.45~s or 567.51~min) with 5.638~GiB peak allocated training memory (Figure~\ref{fig:medium_training_curves}). Final-epoch validation reached 96.69\% precision, 95.53\% recall, 98.11\% \(\mathrm{mAP}@0.5\), and 91.76\% \(\mathrm{mAP}@0.5:0.95\). Under batch-1 FP16 inference benchmarking, mean latency was 26.28~ms (median 26.16~ms, SD 1.19~ms, min 24.34~ms, max 31.98~ms, 95th percentile 28.21~ms), corresponding to 38.05~FPS (Table~\ref{tab:medium_computational_performance}).
+
+
+
+\begin{figure}[H]
+
+\centering
+
+\IfFileExists{figures/medium_training_results.png}{
+
+    \includegraphics[width=\linewidth]{figures/medium_training_results.png}
+
+}{
+
+    \fbox{\parbox{0.8\linewidth}{\centering
+
+    Placeholder: Medium training and validation curves (results.png).}}
+
+}
+
+\caption{Training and validation metrics of YOLOv12 Medium over 50 epochs.}
+
+\label{fig:medium_training_curves}
+
+\end{figure}
+
+
+
+\FloatBarrier
+
+
+
+\begin{table}[H]
+
+\centering
+
+\caption{Training and computational characteristics of YOLOv12 Medium.}
+
+\label{tab:medium_computational_performance}
+
+\begin{tabular}{l r}
+
+\toprule
+
+\textbf{Measurement} & \textbf{Result} \\
+
+\midrule
+
+Training epochs completed & 50 \\
+
+Training duration (telemetry) & 567.51 min (34,050.45 s) \\
+
+Training peak allocated GPU memory & 5.638 GiB \\
+
+GPU & NVIDIA Tesla T4 \\
+
+Number of parameters & 20,146,475 (20.15M) \\
+
+THOP estimate (GMACs at 640\(\times\)640) & 33.89 \\
+
+Checkpoint size & 38.87 MiB \\
+
+Mean inference latency & 26.28 ms \\
+
+Median inference latency & 26.16 ms \\
+
+95th-percentile inference latency & 28.21 ms \\
+
+Inference throughput & 38.05 FPS \\
+
+Inference peak allocated GPU memory & 547.77 MiB \\
+
+Inference peak reserved GPU memory & 722 MiB \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\FloatBarrier
+
+
+
+
+\subsection{Model Scale and Computational Trade-offs (Question 1)}
+\label{subsec:cross_model_comparison}
+
+\subsubsection{Detection performance}
+
+Table~\ref{tab:overall_comparison} compares the six test evaluations. All models achieve strong internal detection performance: the internal \(\mathrm{mAP}@0.5:0.95\) ranges from 87.72\% to 88.20\%, with an increase of only 0.48 percentage points from Nano to Medium. The external results exhibit a much larger change than the differences between model scales. Nano has the highest observed external \(\mathrm{mAP}@0.5:0.95\) (30.03\%), followed by Small (29.46\%) and Medium (29.42\%). The spread of external mAP is only 0.61 percentage points. Medium has the highest external summary precision, but a lower summary recall; the reported operating points can differ between evaluations. The AP results do not indicate an external benefit from model scaling under this protocol.
+
+\begin{table}[H]
+\centering
+\caption{Overall detection metrics on the internal and external test datasets (\%).}
+\label{tab:overall_comparison}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrr}
+\toprule
+Test set & Model & Precision & Recall & mAP@0.5 & mAP@0.75 & mAP@0.5:0.95 \\
+\midrule
+Internal & Nano   &95.32&92.99&95.53&91.91&87.72\\
+         & Small  &95.84&93.43&96.26&92.07&88.09\\
+         & Medium &95.98&93.52&96.45&91.83&88.20\\
+\midrule
+External & Nano   &58.27&41.35&41.15&32.92&30.03\\
+         & Small  &56.79&36.01&40.08&31.96&29.46\\
+         & Medium &63.58&34.34&40.52&32.13&29.42\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Computational requirements}
+
+The computational measurements in Table~\ref{tab:compute_comparison} show a clear increase in model size and resource requirements. From Nano to Medium, parameter count increases approximately 7.8-fold and the THOP operation estimate 10.4-fold. The recorded training duration and peak allocated training memory also increase substantially across model scales. The model-only T4 inference benchmark shows much smaller latency differences: mean times range from 23.79 to 26.28~ms. The 0.37~ms difference between Nano and Small is small relative to their within-run variability, and does not establish a reliable latency advantage for Small. GPU reserved memory is reported separately from allocated memory because allocator behavior affects the reserved value.
+
+\begin{table}[H]
+\centering
+\caption{Computational measurements for the three model scales. Inference measurements use batch size 1, FP16, and a single Tesla T4.}
+\label{tab:compute_comparison}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Measurement & Nano & Small & Medium \\
+\midrule
+Parameters (millions) & 2.57 & 9.26 & 20.15 \\
+THOP estimate (GMACs) & 3.24 & 10.77 & 33.89 \\
+Checkpoint size (MiB) & 5.24 & 18.04 & 38.87 \\
+Training epochs & 50 & 50 & 50 \\
+Training time (min) & 215.87 & 362.11 & 567.51 \\
+Peak allocated training memory (GiB) & 1.628 & 3.037 & 5.638 \\
+\midrule
+Mean inference latency (ms) & 24.16 & 23.79 & 26.28 \\
+Median latency (ms) & 23.88 & 23.46 & 26.16 \\
+Latency standard deviation (ms) & 1.44 & 1.46 & 1.19 \\
+95th-percentile latency (ms) & 25.66 & 25.37 & 28.21 \\
+Throughput (images/s) & 41.39 & 42.04 & 38.05 \\
+Peak allocated inference memory (MiB) & 180.10 & 439.20 & 547.77 \\
+Peak reserved inference memory (MiB) & 958 & 1838 & 722 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Answer to Question 1.}
+The observed results provide limited support for Hypothesis 1 on the internal split but do not support the expected external performance gain. Although Medium achieves the highest internal aggregate mAP, the gain over Nano is modest and the additional resource cost is substantial. Nano is consequently the most economical candidate for further investigation when external mAP and resource requirements are the principal criteria. The study does not establish that Nano is inherently more accurate than the larger variants: the small differences between single training runs are descriptive, not statistically established superiority.
+
+\subsection{Category-Level Generalization (Question 2)}
+\label{subsec:rq2_category_generalization}
+
+The preceding comparison shows that the external performance gap is shared by all three model scales. The next question is whether it is equally pronounced across object categories. Table~\ref{tab:class_ap_comparison} presents class-wise AP averaged over the ten IoU matching thresholds, for each variant and test collection. To summarize the generalization gap, for category \(c\) and model \(m\) we calculate
+\[
+ \Delta_{c,m}=AP_{c,m}^{\mathrm{internal}}-AP_{c,m}^{\mathrm{external}}.
+\]
+Table~\ref{tab:rq2_category_degradation} expresses the difference in percentage points; its mean column is descriptive across the three variants, not an estimate from three independent repetitions of the same experiment.
+
+\begin{table}[H]
+\centering
+\caption{Class-wise AP@0.5:0.95 (\%) on the two test sets.}
+\label{tab:class_ap_comparison}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Internal} & \multicolumn{3}{c}{External} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Class & Nano & Small & Medium & Nano & Small & Medium \\
+\midrule
+Bottle & 82.55 & 80.92 & 80.31 & 14.15 & 17.86 & 19.86 \\
+Bowl & 61.74 & 65.08 & 66.72 & 22.75 & 28.16 & 21.91 \\
+Cup & 96.29 & 96.28 & 96.69 & 22.87 & 18.86 & 21.59 \\
+Fork & 86.97 & 88.95 & 87.62 & 25.97 & 24.95 & 28.79 \\
+Glass & 91.34 & 90.90 & 92.12 & 61.00 & 53.26 & 43.62 \\
+Knife & 91.00 & 92.14 & 91.95 & 32.38 & 32.09 & 37.55 \\
+Plate & 98.71 & 99.15 & 99.02 & 10.25 & 10.69 & 8.36 \\
+Scissors & 84.31 & 82.51 & 82.38 & 54.26 & 53.36 & 56.55 \\
+Spoon & 96.60 & 96.92 & 96.96 & 26.60 & 25.89 & 26.59 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Internal-to-external reduction in class-wise AP@0.5:0.95 (percentage points), calculated from the displayed class-level AP values.}
+\label{tab:rq2_category_degradation}
+\begin{tabular}{lrrrr}
+\toprule
+Class & Nano & Small & Medium & Mean \\
+\midrule
+Bottle & 68.40 & 63.06 & 60.45 & 63.97 \\
+Bowl & 38.99 & 36.92 & 44.81 & 40.24 \\
+Cup & 73.42 & 77.42 & 75.10 & 75.31 \\
+Fork & 61.00 & 64.00 & 58.83 & 61.28 \\
+Glass & 30.34 & 37.64 & 48.50 & 38.83 \\
+Knife & 58.62 & 60.05 & 54.40 & 57.69 \\
+Plate & 88.46 & 88.46 & 90.66 & 89.19 \\
+Scissors & 30.05 & 29.15 & 25.83 & 28.34 \\
+Spoon & 70.00 & 71.03 & 70.37 & 70.47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Category-dependent patterns}
+
+\paragraph{Plate: Largest reduction.}
+The \texttt{Plate} category exhibits the greatest reduction across all three scales (89.19 percentage points on average; range 88.46--90.66). Internal AP@0.5:0.95 exceeds 98\% for each model, whereas external AP ranges from 8.36\% to 10.69\%. External summary recall is particularly low (0.00\%--5.49\%). The median relative bounding-box area for plates also decreases markedly between the internal and external collections (55.8\% to 8.3\% of image area; see Section~\ref{subsec:external_dataset}). This observed scale difference motivates a targeted evaluation of plate detection at different relative object sizes. The Small-model prediction inspection in Section~\ref{subsec:small_results} provides an additional diagnostic: its low-confidence plate predictions yield non-zero AP despite zero precision and recall at the validator-selected operating point. These observations identify plates as a priority for subsequent evaluation and data improvement.
+
+\paragraph{Cup and spoon: Large reductions and low recall.}
+The mean reductions for \texttt{Cup} and \texttt{Spoon} are 75.31 and 70.47 percentage points, respectively. External AP@0.5:0.95 ranges from 18.86\% to 22.87\% for cups and from 25.89\% to 26.60\% for spoons. Both categories have low external summary recall across the three models despite relatively high precision. The contrast between strong internal performance and weak external detection makes them useful candidates for targeted error analysis.
+
+\paragraph{Bottle and glass: Contrasting vessel behaviour.}
+The \texttt{Bottle} category exhibits a mean reduction of 63.97 percentage points, with external AP ranging from 14.15\% to 19.86\%. In comparison, \texttt{Glass} shows a smaller mean reduction of 38.83 percentage points and external AP between 43.62\% and 61.00\%. These are two vessel categories in which transparent or reflective surfaces can occur. Their contrasting performance illustrates why transparency alone cannot be inferred to explain the observed ranking; material and transparency were not separately annotated or controlled in these experiments.
+
+\paragraph{Utensils, bowl, and scissors.}
+Mean reductions for \texttt{Knife} and \texttt{Fork} are 57.69 and 61.28 percentage points, respectively, with external AP ranges of 32.09\%--37.55\% and 24.95\%--28.79\%. Bowls show a smaller mean reduction (40.24 percentage points), but their internal AP is also lower than that of the other classes. Their median relative box area decreases externally, whereas that of knives increases, illustrating that differences in object scale do not follow a uniform pattern across categories. Scissors retain external AP of 53.36\%--56.55\% and show the smallest mean reduction (28.34 percentage points). These results demonstrate the value of examining absolute external AP alongside the internal-to-external change; a smaller reduction does not necessarily mean that a category is well detected. The findings do not establish a simple division between food and beverage vessels, serving objects, and other household categories.
+
+\paragraph{Answer to Question 2.}
+All nine categories obtain lower AP externally, and the magnitude of the reduction varies substantially between categories. This descriptive evidence supports Hypothesis 2 for the evaluated datasets. In particular, the strong internal performance of plates and cups does not transfer to the external collection, while scissors and glasses retain comparatively higher external scores. The findings identify priorities for subsequent data collection and error analysis. Understanding which visual characteristics cause the differences would require experiments that explicitly isolate those characteristics; the following literature review addresses relevant challenges and approaches without treating them as established explanations of these results.
+
+\FloatBarrier
+
+
+\section{Literature Review: Household Objects, Transparency and Generalization}
+\label{sec:literature_review}
+
+This section addresses Question 3 through a focused review of relevant research. It first considers generalization across image sources, then the specific properties of transparent objects and household vessels, and finally methods that could inform subsequent experiments. The review is narrative rather than a systematic review of all available literature.
+
+\subsection{Household-object detection and domain shift}
+
+Domestic scenes can contain objects of varying shapes, materials, dimensions and orientations, with changes in viewpoint, illumination, background and occlusion \citep{zhao2019}. Such diversity is relevant not only to object detection but also to later robotic tasks. The YCB object and model set, for example, was introduced to support standardized manipulation experiments using everyday objects with diverse physical characteristics \citep{calli2015}. For vision-based detection, the distribution of training images may differ from that encountered during evaluation. This problem is often described as domain shift. \citet{chen2018} address cross-domain object detection by adapting feature representations between image domains, demonstrating why robust transfer cannot be assumed from strong performance within a single source distribution.
+
+For the present study, the external collection tests this aspect of transfer directly. The observed performance gap motivates broader coverage of domestic scenes, including changes in object appearance and background, rather than assuming that a larger detector alone resolves generalization problems.
+
+\subsection{Transparent and reflective objects}
+
+Transparent surfaces transmit and refract light, while reflections and specular highlights depend on surrounding illumination and viewing geometry. As a result, the appearance of an object can be strongly influenced by the background seen through it, and its boundaries may have weak or ambiguous contrast. These properties complicate RGB recognition and also affect several depth-sensing technologies \citep{jiang2024,sajjan2020}.
+
+\citet{xie2020} introduced Trans10K, a dataset of 10,428 images for transparent-object segmentation in varied scenes. The dataset emphasizes the importance of scale, viewpoint and occlusion variation. \citet{xie2021} subsequently developed a fine-grained eleven-category version (Trans10K-v2) and a Transformer-based segmentation approach that exploits global context. This work is relevant to household drinking glasses and bottles because contextual information and object boundaries can complement local appearance cues. Segmentation and bounding-box detection, however, are distinct tasks, and segmentation results should not be compared numerically with the AP values of this study.
+
+The bottle and glass categories in V3.0 and the external collection are not subdivided into transparent, translucent, opaque or reflective material groups. The empirical comparison therefore concerns object categories, while the literature identifies transparency as a relevant physical property for future controlled investigations.
+
+\subsection{Food and beverage containers and serving objects}
+
+In addition to optical properties, household vessels and serving objects exhibit variation in shape, dimensions, material and contents. A cup may have a handle, a bottle may have a distinctive neck or cap, and a bowl or plate may contain food that changes its appearance. These differences are important when developing detectors intended to recognize categories across multiple designs and object states.
+
+The CORSMAL benchmark specifically investigates physical properties of containers, using 1,140 audio-visual recordings of drinking vessels and food containers with different materials and contents \citep{xompero2022}. Its task differs from 2D object detection, but it illustrates why container perception involves more than recognizing a category: geometry, filling state and material can become relevant to subsequent robot interaction. Likewise, \citet{narasimhan2022} investigate self-supervised segmentation of transparent liquids for robotic pouring, providing an example of a perception task in which the contents of a vessel are themselves important. For plates, the open serving surface and the possibility of visible contents are relevant to appearance variation, even though the container-property estimation tasks in this literature generally concern hollow vessels.
+
+\subsection{Approaches for improving perception}
+
+\paragraph{Training data, simulation and transfer.}
+A direct approach to improving RGB detection is to increase coverage of the object designs, backgrounds, viewpoints and lighting conditions expected in the target application. Domain adaptation addresses source-to-target differences through learning, as illustrated by \citet{chen2018}. Synthetic images can complement real examples and provide controlled variation and automatically generated labels. \citet{tobin2017} demonstrate domain randomization for transferring simulated visual object-localization training to real-world robotics. Rendering transparent materials requires particular attention to transmission, reflection, refraction and illumination; \citet{jiang2024} discuss simulation platforms including Blender, Unreal Engine and NVIDIA Omniverse in this context. ClearGrasp also demonstrates the use of synthetic training imagery for transparent-object geometry estimation \citep{sajjan2020}. Synthetic data is a promising complement to real images, but its usefulness depends on the transfer to the intended visual environment.
+
+The rendering-engine comparison in Table~\ref{tab:rendering_engines} illustrates the trade-offs between rendering speed, visual realism, optical effects and physics support discussed by \citet{jiang2024}. These are qualitative assessments of the configurations reviewed, not benchmarks performed in the present study or fixed capabilities of all current software versions.
+
+\begin{table}[H]
+
+\centering
+
+\footnotesize
+
+\caption{Qualitative comparison of rendering engines as summarized by Jiang et al. (2024); the ratings refer to configurations discussed in that review.}
+
+\label{tab:rendering_engines}
+
+\begin{tabular}{p{2.7cm} p{1.6cm} p{1.9cm} p{1.5cm} p{2.1cm}}
+
+\toprule
+
+\textbf{Engine} & \textbf{Speed} & \textbf{Image quality} & \textbf{Caustics} & \textbf{Robotic physics} \\
+
+\midrule
+
+Eevee & Fast & Low & No & No \\
+
+Cycles (older) & Slow & High & No & No \\
+
+Cycles (newer) & Slow & High & Yes & No \\
+
+LuxCoreRender & Slow & High & Yes & No \\
+
+Unreal Engine & Fast & Medium & Yes & Yes \\
+
+RTX Real-Time & Fast & Low & No & Yes \\
+
+RTX Path-Traced & Medium & Medium & No & Yes \\
+
+RTX Iray & Slow & High & Yes & Yes \\
+
+POV-Ray & Fast & Medium & Yes & No \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\paragraph{RGB-based learning and multimodal sensing.}
+Boundary-aware learning and contextual features can help address ambiguous appearance, while Transformer-based segmentation provides one example of a learning approach explicitly designed for transparent-object perception \citep{xie2020,xie2021}. Complementary sensing is another direction. Stereo, polarisation and light-field imaging can provide additional geometric or optical cues; RGB-thermal fusion has been explored specifically for glass segmentation \citep{jiang2024,huo2023}. Such methods have different sensor and computational requirements. Tactile sensing may also assist manipulation when visual geometry is uncertain, although it requires contact and does not replace remote RGB detection. For a robot with an existing RGB camera, improved data coverage and RGB-based learning are natural initial directions before considering additional sensing hardware.
+
+The review by \citet{jiang2024} distinguishes several complementary sensing modalities. RGB-D cameras provide depth alongside colour, although transparent surfaces can produce missing or incorrect depth. Stereo cameras infer geometry from multiple views; light-field cameras measure directional light information. Polarisation imaging can exploit optical surface cues, while thermal imaging can complement visible-light data. Tactile sensing provides local contact information during manipulation. Each modality offers different information and entails distinct hardware, processing and integration requirements. In RGB-based learning, multi-scale features, edge-aware architectures and contextual representations offer alternatives that do not require new sensors. Their practical utility depends on the perception task and target environment.
+
+\paragraph{Depth completion and three-dimensional perception.}
+Reliable 3D geometry is particularly important for grasping and manipulation. Conventional depth sensors may return incomplete or incorrect values on transparent surfaces. ClearGrasp combines RGB-derived cues with depth correction to estimate transparent-object geometry from RGB-D images \citep{sajjan2020}. TransCG provides a large real-world RGB-D dataset and a depth-completion baseline for transparent-object grasping \citep{fang2022}. These studies illustrate complementary approaches for downstream robotic tasks where bounding-box detection alone is insufficient. They are not direct substitutes for the RGB detector evaluated here.
+
+\subsection{Answer to Question 3}
+
+The literature identifies two related challenges: generalization across diverse visual environments, and the additional ambiguity associated with transparent surfaces and variable vessel geometry or contents. Relevant research directions include representative training data, domain adaptation and synthetic-data generation, contextual or boundary-aware learning, complementary sensing, and depth reconstruction for later interaction. In the immediate context of this project, broader RGB data coverage and targeted evaluation of object appearance are directly relevant to the detection problem. Additional sensing and 3D perception become relevant if later stages require reliable geometry and manipulation. The reviewed studies provide a basis for choosing subsequent experiments, rather than empirical evidence that any of these approaches improves the trained YOLOv12 models.
+
+
+\FloatBarrier
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Interpretation of Internal and External Evaluation Results}
+
+The central empirical finding is the difference between the effect of model scale and the effect of changing the test collection. Under a common fine-tuning protocol, increasing model scale yields a small improvement on internal data, whereas the transition to external imagery produces a much larger reduction for every variant. The results show that high internal AP is not, on its own, evidence of reliable performance on independently sourced household images. Moreover, increasing model capacity does not recover the lost external performance in these experiments.
+
+The category-level results identify several priorities. Plates and cups attain high internal AP but transfer poorly, while scissors and glasses retain higher external scores. Bottles also merit attention because their external AP remains low across all three scales. These findings do not support a simple division between transparent and opaque objects, or between vessels and utensils. Instead, they motivate targeted collection of representative examples and a structured analysis of detection errors. The comparative dataset characterization provides additional context for these findings: the external collection contains more multi-instance images, smaller median relative bounding-box areas for most categories, and differences in image appearance. These shifts are intrinsic to the independently sourced evaluation and help identify useful directions for future experiments, particularly object-scale and scene-composition analysis.
+
+\subsection{Implications for the Intended Pepper Application}
+\label{subsec:pepper_implications}
+
+The intended application is visual perception for Pepper. Within the measured trade-off, Nano provides a practical starting point for further experiments because its parameter count, checkpoint size and memory requirements are considerably lower than those of Medium, without a measured external mAP disadvantage. This is a relative model-selection observation rather than a deployment recommendation based on robot measurements. The T4 inference benchmark describes only the model's FP16 forward pass and does not establish the latency of the complete perception pipeline on Pepper. Deployment should be evaluated on the intended computing hardware, including camera acquisition, preprocessing, postprocessing and communication.
+
+\subsection{Limitations and Future Work}
+\label{subsec:limitations}
+
+Each model scale was evaluated using one training run under the same configuration and seed. The comparison therefore describes performance under the selected protocol; the small differences between variants do not establish a statistically reliable ranking. Repeated training with additional seeds would quantify run-to-run variability and strengthen the model-scale comparison.
+
+The independently sourced external test provides a measure of cross-dataset generalization. Its differences in object scale, scene composition and appearance were not varied independently, so the results do not isolate the effect of individual factors. Although the source labels were harmonised, residual differences in annotation conventions, particularly the distinction between cups and glasses, may affect category-level comparisons. Neither collection underwent a full independent annotation audit. Perceptual-hash screening reduces potential near-duplicate leakage but may not identify every visually related image.
+
+Given the relatively small proportion of multi-category images in V3.0, further experiments should prioritize representative domestic scenes, including images from Pepper's camera. Controlled subsets varying object scale, material, transparency, contents and viewpoint could help explain the category-level generalization patterns. Data augmentation and domain adaptation could then be evaluated using a separate held-out test collection. The present experiments address RGB detection with axis-aligned bounding boxes; orientation-aware localization and end-to-end testing on Pepper are natural extensions toward the intended application.
+
+\FloatBarrier
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This study establishes a comparative baseline for YOLOv12 household-object detection using a reconstructed nine-class dataset and an independently assembled external test collection. For Question 1, increasing model scale from Nano to Medium increases internal \(\mathrm{mAP}@0.5:0.95\) by 0.48 percentage points, while external scores remain close to 30\% across all three scales. Medium requires considerably more computational resources. Under the evaluated protocol, increasing model scale alone is therefore not supported as a means of improving external generalization. Nano offers the most economical starting point for further investigation under the measured criteria.
+
+For Question 2, all nine classes experience lower external AP, with markedly different reductions across categories. Plates exhibit the largest mean reduction and scissors the smallest; bottles, cups and spoons also warrant targeted investigation. These findings support category-dependent generalization in the evaluated data and show why aggregate accuracy should be accompanied by class-level assessment.
+
+For Question 3, the literature identifies domain shift, visual diversity and the optical and geometric properties of household objects as relevant challenges. It describes approaches involving data coverage and transfer, synthetic imagery, contextual learning, complementary sensing and depth reconstruction. The empirical results and literature together provide a coherent basis for designing subsequent experiments, with representative target-domain evaluation and data improvement as priorities before increasing model capacity or extending the system to downstream robotic tasks.
+
+\FloatBarrier
+
+\begin{thebibliography}{99}
+
+\bibitem[Calli et al.(2015)]{calli2015}
+Calli, B., Walsman, A., Singh, A., Srinivasa, S. S., Abbeel, P., and Dollar, A. M. (2015).
+Benchmarking in manipulation research: Using the Yale-CMU-Berkeley object and model set.
+\textit{IEEE Robotics \& Automation Magazine}, 22(3), 36--52.
+\url{https://doi.org/10.1109/MRA.2015.2448951}.
+
+\bibitem[Chen et al.(2018)]{chen2018}
+Chen, Y., Li, W., Sakaridis, C., Dai, D., and Van Gool, L. (2018).
+Domain adaptive Faster R-CNN for object detection in the wild.
+In \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 3339--3348.
+\url{https://doi.org/10.1109/CVPR.2018.00352}.
+
+\bibitem[Fang et al.(2022)]{fang2022}
+Fang, H., Fang, H.-S., Xu, S., and Lu, C. (2022).
+TransCG: A large-scale real-world dataset for transparent object depth completion and a grasping baseline.
+\textit{IEEE Robotics and Automation Letters}, 7(3), 7383--7390.
+\url{https://doi.org/10.1109/LRA.2022.3183256}.
+
+\bibitem[Huo et al.(2023)]{huo2023}
+Huo, D., Wang, J., Qian, Y., and Yang, Y.-H. (2023).
+Glass segmentation with RGB-thermal image pairs.
+\textit{IEEE Transactions on Image Processing}, 32, 1911--1926.
+\url{https://doi.org/10.1109/TIP.2023.3256762}.
+
+\bibitem[Jiang et al.(2024)]{jiang2024}
+Jiang, J., Cao, G., Deng, J., Do, T. T., and Luo, S. (2024).
+Robotic perception of transparent objects: A review.
+\textit{IEEE Transactions on Artificial Intelligence}, 5(6), 2547--2567.
+\url{https://doi.org/10.1109/TAI.2023.3326120}.
+
+\bibitem[Kuznetsova et al.(2020)]{kuznetsova2020}
+Kuznetsova, A., Rom, H., Alldrin, N., Uijlings, J., Krasin, I., Pont-Tuset, J., Kamali, S., Popov, S., Malloci, M., Kolesnikov, A., Duerig, T., and Ferrari, V. (2020).
+The Open Images Dataset V4: Unified image classification, object detection, and visual relationship detection at scale.
+\textit{International Journal of Computer Vision}, 128(7), 1956--1981.
+\url{https://doi.org/10.1007/s11263-020-01316-z}.
+
+\bibitem[Narasimhan et al.(2022)]{narasimhan2022}
+Narasimhan, G. N., Zhang, K., Eisner, B., Lin, X., and Held, D. (2022).
+Self-supervised transparent liquid segmentation for robotic pouring.
+In \textit{Proceedings of the 2022 IEEE International Conference on Robotics and Automation (ICRA)}, 4555--4561.
+\url{https://doi.org/10.1109/ICRA46639.2022.9812000}.
+
+\bibitem[Sajjan et al.(2020)]{sajjan2020}
+Sajjan, S., Moore, M., Pan, M., Nagaraja, G., Lee, J. C., Zeng, A., and Song, S. (2020).
+ClearGrasp: 3D shape estimation of transparent objects for manipulation.
+In \textit{2020 IEEE International Conference on Robotics and Automation (ICRA)}, 3634--3642.
+\url{https://doi.org/10.1109/ICRA40945.2020.9197518}.
+
+\bibitem[THOP(n.d.)]{thop}
+THOP (n.d.). PyTorch operation and parameter profiler, documentation.
+\url{https://github.com/ultralytics/thop}.
+
+\bibitem[Tian et al.(2025)]{tian2025yolov12}
+Tian, Y., Ye, Q., and Doermann, D. (2025).
+YOLOv12: Attention-centric real-time object detectors.
+In \textit{Advances in Neural Information Processing Systems}, 38.
+\url{https://doi.org/10.52202/085713-2627}.
+
+\bibitem[Tobin et al.(2017)]{tobin2017}
+Tobin, J., Fong, R., Ray, A., Schneider, J., Zaremba, W., and Abbeel, P. (2017).
+Domain randomization for transferring deep neural networks from simulation to the real world.
+In \textit{2017 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)}, 23--30.
+\url{https://doi.org/10.1109/IROS.2017.8202133}.
+
+\bibitem[Ultralytics(n.d.-a)]{yoloval}
+Ultralytics (n.d.-a). Model validation with Ultralytics YOLO.
+\url{https://docs.ultralytics.com/modes/val}.
+
+\bibitem[Ultralytics(n.d.-b)]{yolometrics}
+Ultralytics (n.d.-b). Metrics implementation and API reference (class-wise AP and F1 operating point).
+\url{https://docs.ultralytics.com/reference/utils/metrics}.
+
+\bibitem[Ultralytics(n.d.-c)]{yolocfg}
+Ultralytics (n.d.-c). Default configuration, \texttt{ultralytics/cfg/default.yaml}.
+\url{https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/default.yaml}.
+
+\bibitem[Xie et al.(2020)]{xie2020}
+Xie, E., Wang, W. J., Wang, W. H., Ding, M., Shen, C., and Luo, P. (2020).
+Segmenting transparent objects in the wild.
+In \textit{European Conference on Computer Vision (ECCV)}, 696--711.
+\url{https://arxiv.org/abs/2003.13948}.
+
+\bibitem[Xie et al.(2021)]{xie2021}
+Xie, E., Wang, W. J., Wang, W. H., Sun, P., Xu, H., Liang, D., and Luo, P. (2021).
+Segmenting transparent objects in the wild with Transformer.
+In \textit{Proceedings of the Thirtieth International Joint Conference on Artificial Intelligence (IJCAI-21)}, 1194--1200.
+\url{https://doi.org/10.24963/ijcai.2021/165}.
+
+\bibitem[Xompero et al.(2022)]{xompero2022}
+Xompero, A., Donaher, S., Iashin, V., Palermo, F., Solak, G., Coppola, C., Ishikawa, R., Nagao, Y., Hachiuma, R., Liu, Q., Feng, F., Lan, C., Chan, R. H. M., Christmann, G., Song, J.-T., Neeharika, G., Reddy, C. K. T., Jain, D., Rehman, B. U., and Cavallaro, A. (2022).
+The CORSMAL benchmark for the prediction of the properties of containers.
+\textit{IEEE Access}, 10, 41388--41402.
+\url{https://doi.org/10.1109/ACCESS.2022.3166906}.
+
+\bibitem[Zhao et al.(2019)]{zhao2019}
+Zhao, Z.-Q., Zheng, P., Xu, S.-T., and Wu, X. (2019).
+Object detection with deep learning: A review.
+\textit{IEEE Transactions on Neural Networks and Learning Systems}, 30(11), 3212--3232.
+\url{https://doi.org/10.1109/TNNLS.2018.2876865}.
+
+\end{thebibliography}
+
+
+\end{document}

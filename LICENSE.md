@@ -1,0 +1,7 @@
+# Licensing and third-party material
+
+This publication package does not assign a new licence to the author's report, original scripts or other author-owned material. Confirm the intended licence and publication permission before making the repository public. A public GitHub repository is not automatically open-source licensed.
+
+The experiments use the [YOLOv12 repository](https://github.com/sunsmarterjie/yolov12) at commit `b1035f8f97cd1a7440454a54f8bc19f989448159`. Its public repository identifies AGPL-3.0; consult the licence at the pinned revision and the pretrained-weight terms before redistribution. The notebooks include a compatibility patch against that upstream code. Preserve upstream notices and comply with applicable corresponding-source and licence requirements; a compatible licence for the research code may be appropriate, subject to the author's approval. Do not apply a blanket permissive licence to third-party material.
+
+Dataset sources and their recorded licences are listed in [dataset/sources.md](dataset/sources.md). The raw datasets are not included. Check the original image/annotation rights and attribution obligations before distributing any qualitative image montages or derived datasets. Trained checkpoints are supplied separately for release after rights review, not committed to Git. The report and figures are attributed to Amirreza Bahmani; third-party sources retain their respective rights.
