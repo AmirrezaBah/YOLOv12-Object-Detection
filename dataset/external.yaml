@@ -1,0 +1,7 @@
+# Evaluation-only configuration. Never use this for training.
+path: /path/to/external
+train: images/test
+val: images/test
+test: images/test
+nc: 9
+names: [bottle, bowl, cup, fork, glass, knife, plate, scissors, spoon]

@@ -1,0 +1,7 @@
+# Set path to the downloaded V3.0 dataset root.
+path: /path/to/v3
+train: images/train
+val: images/valid
+test: images/test
+nc: 9
+names: [bottle, bowl, cup, fork, glass, knife, plate, scissors, spoon]

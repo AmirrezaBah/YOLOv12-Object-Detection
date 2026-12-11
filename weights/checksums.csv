@@ -1,0 +1,4 @@
+filename,bytes,sha256
+yolov12-nano-household-v3-best.pt,5495986,be5d0c48bac8ebae5e1b86f52933b7b11b7d0dcf700937a831ff6fc52ff336dc
+yolov12-small-household-v3-best.pt,18914162,0d46b097c8219f31825819a0d4ad1b8b37f2de3e7ecefcd37f966c1c8cfa046f
+yolov12-medium-household-v3-best.pt,40754118,2855621f637f176a76452e1035b9d3a8db39efa72a47c290d231a5594b83ca11

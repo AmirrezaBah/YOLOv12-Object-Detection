@@ -4,7 +4,7 @@
 
 A comparative experimental study of YOLOv12 Nano, Small and Medium for nine household-object categories, conducted in the context of a broader visual-perception project for the Pepper humanoid robot.
 
-> Repository setup: the complete research package has been prepared; the report, original notebooks, figures and remaining experimental artifacts have not yet been uploaded.
+> Repository setup: the complete research package has been prepared; the principal results and configuration templates are available here. The full report, original notebooks, figures and remaining experimental artifacts are not yet uploaded.
 
 ## Research objectives
 
@@ -45,6 +45,8 @@ The three COCO-pretrained variants were fine-tuned using the same configuration:
 The inference benchmark is model-only FP16 on a T4, not end-to-end or Pepper latency.
 
 Increasing model scale yielded a modest internal improvement but did not improve external mAP under this protocol. Nano offers a computationally economical baseline for subsequent experiments. The results are descriptive: one training run per scale was performed, and the external set does not isolate individual causal factors.
+
+[Overall evaluation metrics](results/comparative/overall_metrics.csv) · [Hardware measurements](results/comparative/hardware.csv)
 
 ## Citation
 

@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this research repository, please cite the accompanying report."
+title: "An Exploratory Evaluation of YOLOv12 for Household-Object Detection and External Generalization"
+authors:
+  - family-names: Bahmani
+    given-names: Amirreza
+    affiliation: "Université de Picardie Jules-Verne (UPJV), Amiens, France"
+type: software
