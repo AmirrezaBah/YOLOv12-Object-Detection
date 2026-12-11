@@ -83,7 +83,7 @@ The inference benchmark is model-only FP16 on a T4, not end-to-end or Pepper lat
 
 ## Reproduction
 
-The notebooks retain the original successful code and outputs, including training logs, evaluation and benchmark results. They use the authors' pinned [YOLOv12 implementation](https://github.com/sunsmarterjie/yolov12/tree/b1035f8f97cd1a7440454a54f8bc19f989448159), not a current PyPI substitution. See the [reproduction guide](docs/reproduction.md) for GPU setup, dataset paths, backup configuration and evaluation without retraining. The three trained checkpoints are intended for separate release assets; see [weights](weights/README.md).
+The notebooks retain the original successful code and outputs, including training logs, evaluation and benchmark results. They use the authors' pinned [YOLOv12 implementation](https://github.com/sunsmarterjie/yolov12/tree/b1035f8f97cd1a7440454a54f8bc19f989448159), not a current PyPI substitution. See the [reproduction guide](docs/reproduction.md) for GPU setup, dataset paths, backup configuration and evaluation without retraining. The three validation-selected checkpoints and historical training backups are publicly available in the [checkpoint release](https://github.com/AmirrezaBah/YOLOv12-Object-Detection/releases/tag/training-checkpoints-v1); see [weights and checksums](weights/README.md).
 
 To inspect the archived numerical results locally (no GPU required):
 
