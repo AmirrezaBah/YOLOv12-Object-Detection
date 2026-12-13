@@ -10,3 +10,9 @@ Checks performed during preparation:
 - All local Markdown links were checked. The comparison chart was visually inspected.
 
 Not performed: full dataset reconstruction, GPU retraining or evaluation, checkpoint deserialization, verification of dataset public availability, a full rights audit, or publication to GitHub. The reconstructed tools and local evaluation wrapper are newly written; only CPU-side synthetic tests and static checks were performed. The original separate Small plate prediction diagnostic is not in the supplied archive; see the diagnostic note for the distinction between that inspection and the validator JSON.
+
+## Post-publication verification (2026-12-13)
+
+- The public GitHub repository, its principal documentation links, archived evaluation summaries, and checkpoint release metadata were checked. The three validation-selected checkpoints' GitHub-reported sizes and SHA-256 digests match `weights/checksums.csv`.
+- Authenticated Kaggle CLI output from the dataset owner confirmed both original dataset slugs and file inventories. Dataset IDs: `13421306` (V3.0) and `13416476` (external). Before changing visibility, both metadata responses included `isPrivate: true`; fresh responses afterwards omitted the field, consistent with public visibility. Independent non-owner download and exact historical version mapping remain unverified. See [dataset documentation](../dataset/README.md).
+- This follow-up did not rerun training or evaluation, download the datasets or checkpoint binaries, or verify redistribution permissions. The historical package-preparation checks above remain unchanged.
