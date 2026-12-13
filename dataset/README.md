@@ -9,7 +9,13 @@ The experiments used two already prepared YOLO detection datasets. Use these ver
 | V3.0 internal test | same dataset | 1,168 | 1,279 |
 | Independent external test | [external-test-set-for-v3-0](https://www.kaggle.com/datasets/amirrezabahmani/external-test-set-for-v3-0) | 642 | 970 |
 
-Links are derived from the exact mounted Kaggle slugs recorded in the notebooks; public visibility and version availability have not been independently confirmed. The original notebook metadata recorded dataset version IDs `22308947` and `22317507` without a verified mapping between ID and slug. The dataset files are not included here.
+Links are derived from the exact mounted Kaggle slugs recorded in the notebooks. The dataset files are not included in this Git repository.
+
+### Availability and version verification (2026-12-13)
+
+Authenticated Kaggle CLI metadata and file listings obtained by the dataset owner confirm that both collections exist under the recorded slugs. The dataset IDs are `13421306` (V3.0) and `13416476` (external test). Both initially reported `isPrivate: true`; after the visibility change, fresh metadata for both omitted that field, consistent with public visibility. The dataset IDs remained unchanged. This is owner-side evidence of publication, not an independently verified download. A non-owner access test remains outstanding.
+
+Both datasets were listed as last updated on 2026-11-17 before the final experiments. The original notebook metadata recorded dataset version IDs `22308947` and `22317507` without a verified mapping between ID and slug. Exact historical version numbers and byte-for-byte identity have not been independently established. The latest owner-side metadata reports an unspecified licence (`unknown`); see [source attribution](sources.md) and [licensing notes](../LICENSE.md).
 
 ## Taxonomy
 
